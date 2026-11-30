@@ -37,31 +37,161 @@
         },
         "options": {}
       },
+      "id": "a0431049-9e54-4ff0-b6e2-1bb9d9ca075f",
+      "name": "Novo Lançamento",
       "type": "n8n-nodes-base.formTrigger",
       "typeVersion": 2.6,
       "position": [
         -272,
         16
       ],
-      "id": "a0431049-9e54-4ff0-b6e2-1bb9d9ca075f",
-      "name": "Novo Lançamento",
       "webhookId": "6ff3c166-5a37-4bff-ad3a-85d05ccaf692"
     },
     {
       "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "claude-sonnet-5-5",
+          "mode": "list",
+          "cachedResultName": "claude-sonnet-5-5"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Gere o briefing do lançamento abaixo.\n\nDADOS DO LANÇAMENTO\n- Nome: {{ $json[\"Nome do Lançamento\"] }}\n- Produto ou serviço: {{ $json[\"Produto ou serviço\"] }}\n- Público-alvo: {{ $json[\"Público-Alvo\"] }}\n- Oferta e promessa principal: {{ $json[\"Oferta e promessa principal\"] }}\n- Período: {{ $json[\"Data de início e fim\"] || \"não informado\" }}\n- Observações: {{ $json[\"Observações\"] || \"nenhuma\" }}\n\nESTRUTURA DO BRIEFING\n1. Objetivo do lançamento\n2. Público: perfil, dores, desejos e principais objeções\n3. Promessa central e grande ideia\n4. Mensagens-chave (3 a 5)\n5. Ângulos para criativos (4 a 6), cada um com uma sugestão de título e o formato indicado (imagem, vídeo curto, carrossel)\n6. Estrutura sugerida da landing page (seções em ordem)\n7. Formulário de lead: perguntas recomendadas, sem pedir dados desnecessários\n8. Perguntas em aberto para a equipe"
+            }
+          ]
+        },
+        "simplify": false,
+        "options": {
+          "system": "Você é um estrategista de marketing digital especializado em lançamentos com geração de leads pela Meta (Facebook e Instagram). \n\nEscreva em português do Brasil, de forma clara, direta e prática.  \n\nSua tarefa é transformar os dados de um lançamento num briefing que a equipe usará para produzir criativos, landing page e campanhas.  \n\nRegras: \n- Use apenas as informações fornecidas. Quando algo essencial estiver faltando, liste na seção \"Perguntas em aberto\" em vez de inventar. \n- Não invente números, resultados, depoimentos ou promessas que não estejam nos dados. \n- Seja específico: evite frases genéricas que serviriam para qualquer produto.  \n\nMÉTODO DA CASA: (a ser preenchido com o método de lançamento do cliente)",
+          "maxTokens": 8000
+        }
+      },
+      "id": "22ea97e3-6437-4d68-ac1d-3fb2649da56d",
+      "name": "Claude: gerar briefing",
+      "type": "@n8n/n8n-nodes-langchain.anthropic",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        16
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": "m5fwOP2Kl7DTXiJH",
+          "name": "Claude - traffic-brain-dev"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "with l as (\n  insert into ops.lancamentos (nome, produto, publico_alvo, oferta, periodo, observacoes, n8n_execution_id)\n  values ($1, $2, $3, $4, $5, $6, $7)\n  returning id\n)\ninsert into ops.briefings (lancamento_id, versao, conteudo_md, modelo, prompt_versao, tokens_entrada, tokens_saida, n8n_execution_id, stop_reason)\nselect id, 1, $8, $9, 'briefing-v1', nullif($10, '')::int, nullif($11, '')::int, $7, nullif($12, '')\nfrom l\nreturning id as briefing_id, lancamento_id, versao, conteudo_md;",
+        "options": {
+          "queryReplacement": "={{ [\n  $('Novo Lançamento').item.json[\"Nome do Lançamento\"],\n  $('Novo Lançamento').item.json[\"Produto ou serviço\"],\n  $('Novo Lançamento').item.json[\"Público-Alvo\"],\n  $('Novo Lançamento').item.json[\"Oferta e promessa principal\"],\n  $('Novo Lançamento').item.json[\"Data de início e fim\"],\n  $('Novo Lançamento').item.json[\"Observações\"],\n  $execution.id,\n  $json.content.find(c => c.type === \"text\").text,\n  $json.model ?? \"claude-sonnet-5-5\",\n  String($json.usage?.input_tokens ?? \"\"),\n  String($json.usage?.output_tokens ?? \"\"),\n  $json.stop_reason ?? \"\"\n] }}"
+        }
+      },
+      "id": "41d30e6a-9629-4f12-a6b5-0e50df885a31",
+      "name": "Salvar briefing",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        336,
+        16
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "Ne46aNWkGXmCCkoG",
+          "name": "Supabase traffic-brain-dev (n8n_app)"
+        }
+      }
+    },
+    {
+      "parameters": {
         "mode": "markdownToHtml",
-        "markdown": "={{ $('Claude: gerar briefing').item.json.content.find(c => c.type === \"text\").text }}",
+        "markdown": "={{ $json.conteudo_md }}",
         "destinationKey": "briefing_html",
         "options": {}
       },
+      "id": "1e73f414-e32a-4847-8210-45fe8539a0d6",
+      "name": "Markdown",
       "type": "n8n-nodes-base.markdown",
       "typeVersion": 1,
       "position": [
         592,
         0
+      ]
+    },
+    {
+      "parameters": {
+        "formFields": {
+          "values": [
+            {
+              "fieldType": "html",
+              "html": "{{ $json.briefing_html }}"
+            },
+            {
+              "fieldLabel": "Decisão",
+              "fieldType": "dropdown",
+              "fieldName": "decisao",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Aprovar"
+                  },
+                  {
+                    "option": "Ajustar"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Comentários",
+              "fieldType": "textarea",
+              "fieldName": "comentarios"
+            }
+          ]
+        },
+        "limitWaitTime": true,
+        "resumeAmount": 24,
+        "options": {
+          "formTitle": "Revisar briefing",
+          "buttonLabel": "Enviar decisão"
+        }
+      },
+      "id": "3dbba309-62f5-4c78-958c-3d6dfff41e37",
+      "name": "Revisar briefing",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        816,
+        0
       ],
-      "id": "1e73f414-e32a-4847-8210-45fe8539a0d6",
-      "name": "Markdown"
+      "webhookId": "3f8ecfe1-1e2d-4111-986a-752f8d61d471"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "insert into ops.decisoes (briefing_id, decisao, comentarios)\nvalues (\n  $1::uuid,\n  case lower(trim(coalesce($2, '')))\n    when 'aprovar' then 'aprovado'\n    when 'ajustar' then 'ajustar'\n    else 'sem_resposta'\n  end,\n  nullif(trim(coalesce($3, '')), '')\n)\nreturning id as decisao_id, decisao, comentarios;",
+        "options": {
+          "queryReplacement": "={{ [\n  $('Markdown').last().json.briefing_id,\n  $json.decisao ?? \"\",\n  $json.comentarios ?? \"\"\n] }}"
+        }
+      },
+      "id": "f2217db4-d979-4dee-8406-c8059febe477",
+      "name": "Registrar decisão",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1040,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "Ne46aNWkGXmCCkoG",
+          "name": "Supabase traffic-brain-dev (n8n_app)"
+        }
+      }
     },
     {
       "parameters": {
@@ -124,31 +254,14 @@
           "renameFallbackOutput": "Sem resposta"
         }
       },
+      "id": "0f554516-096a-44d6-b69f-b329ad62f914",
+      "name": "Switch",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
       "position": [
         1264,
         0
-      ],
-      "id": "0f554516-096a-44d6-b69f-b329ad62f914",
-      "name": "Switch"
-    },
-    {
-      "parameters": {
-        "operation": "completion",
-        "completionTitle": "Ajuste registrado",
-        "completionMessage": "Recebemos seus comentários. O briefing será revisado.",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.form",
-      "typeVersion": 2.5,
-      "position": [
-        1504,
-        80
-      ],
-      "id": "7eed0ea1-0f26-4dfa-9a38-237495936a46",
-      "name": "Tela: ajuste registrado",
-      "webhookId": "a32435dd-2d2e-4775-be75-74b2993df189"
+      ]
     },
     {
       "parameters": {
@@ -157,63 +270,32 @@
         "completionMessage": "Obrigado! O briefing foi aprovado e segue para a produção dos criativos.",
         "options": {}
       },
+      "id": "9166f3fb-7149-4fee-a902-ffa7eef79603",
+      "name": "Tela: aprovado",
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.5,
       "position": [
-        1488,
-        -112
+        1536,
+        -240
       ],
-      "id": "9166f3fb-7149-4fee-a902-ffa7eef79603",
-      "name": "Tela: aprovado",
-      "webhookId": "16941a6b-847b-4c9d-9230-0111a7103719"
+      "webhookId": "7bc82abd-bec6-4f75-93ad-a32295f2090c"
     },
     {
       "parameters": {
-        "formFields": {
-          "values": [
-            {
-              "fieldType": "html",
-              "html": "{{ $json.briefing_html }}"
-            },
-            {
-              "fieldLabel": "Decisão",
-              "fieldType": "dropdown",
-              "fieldName": "decisao",
-              "fieldOptions": {
-                "values": [
-                  {
-                    "option": "Aprovar"
-                  },
-                  {
-                    "option": "Ajustar"
-                  }
-                ]
-              },
-              "requiredField": true
-            },
-            {
-              "fieldLabel": "Comentários",
-              "fieldType": "textarea",
-              "fieldName": "comentarios"
-            }
-          ]
-        },
-        "limitWaitTime": true,
-        "resumeAmount": 24,
-        "options": {
-          "formTitle": "Revisar briefing",
-          "buttonLabel": "Enviar decisão"
-        }
+        "operation": "completion",
+        "completionTitle": "Limite de ajustes atingido",
+        "completionMessage": "Este briefing já passou por 3 versões. Vamos revisar juntos com a equipe antes de seguir.",
+        "options": {}
       },
+      "id": "7eed0ea1-0f26-4dfa-9a38-237495936a46",
+      "name": "Tela: limite de ajustes",
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.5,
       "position": [
-        816,
-        0
+        1824,
+        256
       ],
-      "id": "3dbba309-62f5-4c78-958c-3d6dfff41e37",
-      "name": "Revisar briefing",
-      "webhookId": "a5dcdbe7-4fb5-411d-89a7-14884da5248a"
+      "webhookId": "b2440650-3a99-42e8-acc4-520363d8c71d"
     },
     {
       "parameters": {
@@ -226,24 +308,24 @@
         "messages": {
           "values": [
             {
-              "content": "=Gere o briefing do lançamento abaixo.\n\nDADOS DO LANÇAMENTO\n- Nome: {{ $json[\"Nome do Lançamento\"] }}\n- Produto ou serviço: {{ $json[\"Produto ou serviço\"] }}\n- Público-alvo: {{ $json[\"Público-Alvo\"] }}\n- Oferta e promessa principal: {{ $json[\"Oferta e promessa principal\"] }}\n- Período: {{ $json[\"Data de início e fim\"] || \"não informado\" }}\n- Observações: {{ $json[\"Observações\"] || \"nenhuma\" }}\n\nESTRUTURA DO BRIEFING\n1. Objetivo do lançamento\n2. Público: perfil, dores, desejos e principais objeções\n3. Promessa central e grande ideia\n4. Mensagens-chave (3 a 5)\n5. Ângulos para criativos (4 a 6), cada um com uma sugestão de título e o formato indicado (imagem, vídeo curto, carrossel)\n6. Estrutura sugerida da landing page (seções em ordem)\n7. Formulário de lead: perguntas recomendadas, sem pedir dados desnecessários\n8. Perguntas em aberto para a equipe"
+              "content": "=Reescreva o briefing abaixo incorporando os comentários da revisão. Mantenha a mesma estrutura de 8 seções. Mude o que os comentários pedem e o que for consequência direta deles; preserve o restante.\n\nDADOS ORIGINAIS DO LANÇAMENTO\n- Nome: {{ $('Novo Lançamento').first().json[\"Nome do Lançamento\"] }}\n- Produto ou serviço: {{ $('Novo Lançamento').first().json[\"Produto ou serviço\"] }}\n- Público-alvo: {{ $('Novo Lançamento').first().json[\"Público-Alvo\"] }}\n- Oferta e promessa principal: {{ $('Novo Lançamento').first().json[\"Oferta e promessa principal\"] }}\n- Período: {{ $('Novo Lançamento').first().json[\"Data de início e fim\"] || \"não informado\" }}\n- Observações: {{ $('Novo Lançamento').first().json[\"Observações\"] || \"nenhuma\" }}\n\nBRIEFING ATUAL (versão {{ $('Markdown').last().json.versao }})\n{{ $('Markdown').last().json.conteudo_md }}\n\nCOMENTÁRIOS DA REVISÃO\n{{ $('Registrar decisão').last().json.comentarios || \"Nenhum comentário específico. Torne o briefing mais específico e acionável, priorizando as perguntas em aberto.\" }}"
             }
           ]
         },
         "simplify": false,
         "options": {
           "system": "Você é um estrategista de marketing digital especializado em lançamentos com geração de leads pela Meta (Facebook e Instagram). \n\nEscreva em português do Brasil, de forma clara, direta e prática.  \n\nSua tarefa é transformar os dados de um lançamento num briefing que a equipe usará para produzir criativos, landing page e campanhas.  \n\nRegras: \n- Use apenas as informações fornecidas. Quando algo essencial estiver faltando, liste na seção \"Perguntas em aberto\" em vez de inventar. \n- Não invente números, resultados, depoimentos ou promessas que não estejam nos dados. \n- Seja específico: evite frases genéricas que serviriam para qualquer produto.  \n\nMÉTODO DA CASA: (a ser preenchido com o método de lançamento do cliente)",
-          "maxTokens": 4000
+          "maxTokens": 8000
         }
       },
+      "id": "4bc40790-3cdd-47df-927e-e30f8ac36e30",
+      "name": "Claude: reescrever briefing",
       "type": "@n8n/n8n-nodes-langchain.anthropic",
       "typeVersion": 1,
       "position": [
-        -32,
-        16
+        1792,
+        -112
       ],
-      "id": "22ea97e3-6437-4d68-ac1d-3fb2649da56d",
-      "name": "Claude: gerar briefing",
       "credentials": {
         "anthropicApi": {
           "id": "m5fwOP2Kl7DTXiJH",
@@ -254,19 +336,19 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "with l as (\n  insert into ops.lancamentos (nome, produto, publico_alvo, oferta, periodo, observacoes, n8n_execution_id)\n  values ($1, $2, $3, $4, $5, $6, $7)\n  returning id\n)\ninsert into ops.briefings (lancamento_id, versao, conteudo_md, modelo, prompt_versao, tokens_entrada, tokens_saida, n8n_execution_id)\nselect id, 1, $8, $9, 'briefing-v1', nullif($10, '')::int, nullif($11, '')::int, $7\nfrom l\nreturning id as briefing_id, lancamento_id;",
+        "query": "insert into ops.briefings (lancamento_id, versao, conteudo_md, modelo, prompt_versao, tokens_entrada, tokens_saida, n8n_execution_id, stop_reason)\nselect $1::uuid, coalesce(max(versao), 0) + 1, $2, $3, 'briefing-ajuste-v1', nullif($4, '')::int, nullif($5, '')::int, $6, nullif($7, '')\nfrom ops.briefings\nwhere lancamento_id = $1::uuid\nreturning id as briefing_id, lancamento_id, versao, conteudo_md;",
         "options": {
-          "queryReplacement": "={{ [\n  $('Novo Lançamento').item.json[\"Nome do Lançamento\"],\n  $('Novo Lançamento').item.json[\"Produto ou serviço\"],\n  $('Novo Lançamento').item.json[\"Público-Alvo\"],\n  $('Novo Lançamento').item.json[\"Oferta e promessa principal\"],\n  $('Novo Lançamento').item.json[\"Data de início e fim\"],\n  $('Novo Lançamento').item.json[\"Observações\"],\n  $execution.id,\n  $json.content.find(c => c.type === \"text\").text,\n  $json.model ?? \"claude-sonnet-5-5\",\n  String($json.usage?.input_tokens ?? \"\"),\n  String($json.usage?.output_tokens ?? \"\")\n] }}"
+          "queryReplacement": "={{ [\n  $('Markdown').last().json.lancamento_id,\n  $json.content.find(c => c.type === \"text\").text,\n  $json.model ?? \"claude-sonnet-5-5\",\n  String($json.usage?.input_tokens ?? \"\"),\n  String($json.usage?.output_tokens ?? \"\"),\n  $execution.id,\n  $json.stop_reason ?? \"\"\n] }}"
         }
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.8,
       "position": [
-        336,
-        16
+        2272,
+        336
       ],
-      "id": "41d30e6a-9629-4f12-a6b5-0e50df885a31",
-      "name": "Salvar briefing",
+      "id": "a87d2114-a56e-43f4-bc57-623ef47a6d50",
+      "name": "Salvar versão",
       "credentials": {
         "postgres": {
           "id": "Ne46aNWkGXmCCkoG",
@@ -276,26 +358,36 @@
     },
     {
       "parameters": {
-        "operation": "executeQuery",
-        "query": "insert into ops.decisoes (briefing_id, decisao, comentarios)\nvalues (\n  $1::uuid,\n  case lower(trim(coalesce($2, '')))\n    when 'aprovar' then 'aprovado'\n    when 'ajustar' then 'ajustar'\n    else 'sem_resposta'\n  end,\n  nullif(trim(coalesce($3, '')), '')\n)\nreturning id as decisao_id, decisao, comentarios;",
-        "options": {
-          "queryReplacement": "={{ [   $('Salvar briefing').item.json.briefing_id,   $json.decisao ?? \"\",   $json.comentarios ?? \"\" ] }}"
-        }
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "a65865d4-6ab1-4ac9-b6b7-7b3f03d587d3",
+              "leftValue": "={{ $('Markdown').last().json.versao }}",
+              "rightValue": 3,
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.8,
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
       "position": [
-        1040,
-        0
+        1536,
+        16
       ],
-      "id": "f2217db4-d979-4dee-8406-c8059febe477",
-      "name": "Registrar decisão",
-      "credentials": {
-        "postgres": {
-          "id": "Ne46aNWkGXmCCkoG",
-          "name": "Supabase traffic-brain-dev (n8n_app)"
-        }
-      }
+      "id": "6e866cc1-dfc1-4063-803b-848a83d88a6b",
+      "name": "Limite de versoes"
     }
   ],
   "pinData": {},
@@ -305,46 +397,6 @@
         [
           {
             "node": "Claude: gerar briefing",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Markdown": {
-      "main": [
-        [
-          {
-            "node": "Revisar briefing",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Switch": {
-      "main": [
-        [
-          {
-            "node": "Tela: aprovado",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Tela: ajuste registrado",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Revisar briefing": {
-      "main": [
-        [
-          {
-            "node": "Registrar decisão",
             "type": "main",
             "index": 0
           }
@@ -373,11 +425,92 @@
         ]
       ]
     },
+    "Markdown": {
+      "main": [
+        [
+          {
+            "node": "Revisar briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Revisar briefing": {
+      "main": [
+        [
+          {
+            "node": "Registrar decisão",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Registrar decisão": {
       "main": [
         [
           {
             "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Tela: aprovado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Limite de versoes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Claude: reescrever briefing": {
+      "main": [
+        [
+          {
+            "node": "Salvar versão",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Salvar versão": {
+      "main": [
+        [
+          {
+            "node": "Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limite de versoes": {
+      "main": [
+        [
+          {
+            "node": "Claude: reescrever briefing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tela: limite de ajustes",
             "type": "main",
             "index": 0
           }
@@ -390,7 +523,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "8f305407-5d8e-4325-8a16-2c1b6246e8d3",
+  "versionId": "fd53e2b8-5aeb-49b4-8c85-cd0486662b3b",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "43f1e6472d651b968bb72c525beaa7f88c61bf49a8762babc3c4da243720d026"
