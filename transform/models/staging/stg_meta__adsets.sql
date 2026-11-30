@@ -12,8 +12,8 @@ select
         when 'WEBSITE' then 'landing_page'
         else lower(destination_type)
     end                                         as lead_channel,
-    nullif(daily_budget, '')::numeric / 100     as daily_budget_brl,
-    nullif(lifetime_budget, '')::numeric / 100  as lifetime_budget_brl,
+    (nullif(daily_budget, '')::numeric / 100)::numeric(14, 2)     as daily_budget_brl,
+    (nullif(lifetime_budget, '')::numeric / 100)::numeric(14, 2)  as lifetime_budget_brl,
     created_time::timestamptz                   as created_at,
     updated_time::timestamptz                   as updated_at
 from {{ source('meta', 'adsets') }}

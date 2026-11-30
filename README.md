@@ -100,9 +100,33 @@ orçamento na campanha (CBO) e no conjunto, atraso de atribuição lead a lead n
 um **anúncio "isca"** (`Promo Relâmpago - Grátis`) com o menor CPL da conta, mas cujos leads quase
 nunca viram venda. A Meta não enxerga isso; é o caso que a Fase 2 (CRM) precisa revelar.
 
+## Validação na conta sandbox da Meta
+
+O cliente da API foi validado numa conta sandbox (conta de mentira, sem veiculação):
+`scripts/seed_sandbox.py` cria uma estrutura de campanhas de leads (com travas: só aceita a conta
+sandbox e cria tudo pausado), e a pipeline/dbt rodam sobre ela em schemas separados:
+
+```bash
+DATA_SOURCE=meta_api META_ACCESS_TOKEN=proxy-injected META_AD_ACCOUNT_ID=<id> \
+  RAW_DATASET=raw_meta_sandbox uv run python -m ingestion.pipeline
+uv run --env-file .env dbt build --project-dir transform --profiles-dir transform \
+  --vars '{raw_schema: raw_meta_sandbox, schema_suffix: _sandbox}'
+```
+
+O que a API real ensinou:
+- O token precisa ser gerado **na linha da conta sandbox** (ícone "Obter token de acesso"); o token
+  genérico do App não enxerga a sandbox.
+- A Página precisa aceitar os **Termos de Lead Ads** antes de existir qualquer conjunto de formulário.
+  Item de checklist também para a Página do cliente.
+- `effective_status` tem valores além de ACTIVE/PAUSED, como **IN_PROCESS** (objeto recém-criado
+  ou editado, ainda em processamento). O agente não deve tratar isso como "rodando".
+
 ## Limitações conhecidas
 
-- `meta_api.py` ainda não foi validado contra uma conta real (próximo passo: conta sandbox).
+- Leitura de anúncios, Insights com métricas e leads ainda não validada com dados reais: a sandbox
+  não veicula, então não gera métricas nem leads.
+- Uma conta sem nenhum dado de Insights/leads não cria essas tabelas no banco, e os modelos que
+  dependem delas falham. Não afeta a conta do cliente, que já tem histórico.
 - Se a Meta deixar de devolver uma linha (anúncio, dia) que já foi carregada, o *merge* não a apaga.
   Raro, mas monitorado pela reconciliação de leads.
 - Leads de landing page não passam pela API de leads da Meta; virão do site/CRM na Fase 2.

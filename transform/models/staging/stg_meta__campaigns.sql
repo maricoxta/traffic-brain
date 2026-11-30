@@ -6,8 +6,8 @@ select
     status,
     effective_status,
     -- A Meta envia orçamentos em centavos, como texto.
-    nullif(daily_budget, '')::numeric / 100     as daily_budget_brl,
-    nullif(lifetime_budget, '')::numeric / 100  as lifetime_budget_brl,
+    (nullif(daily_budget, '')::numeric / 100)::numeric(14, 2)     as daily_budget_brl,
+    (nullif(lifetime_budget, '')::numeric / 100)::numeric(14, 2)  as lifetime_budget_brl,
     created_time::timestamptz                   as created_at,
     updated_time::timestamptz                   as updated_at
 from {{ source('meta', 'campaigns') }}
