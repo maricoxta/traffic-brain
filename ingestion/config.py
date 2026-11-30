@@ -43,7 +43,7 @@ class Settings:
     # Meta Marketing API
     meta_access_token: str | None = field(default_factory=lambda: _env("META_ACCESS_TOKEN"))
     meta_ad_account_id: str | None = field(default_factory=lambda: _env("META_AD_ACCOUNT_ID"))
-    meta_api_version: str = field(default_factory=lambda: _env("META_API_VERSION", "v24.0"))
+    meta_api_version: str = field(default_factory=lambda: _env("META_API_VERSION", "v26.0"))
 
     synthetic_seed: int = field(default_factory=lambda: int(_env("SYNTHETIC_SEED", "42")))
 

@@ -3,7 +3,8 @@
 Como funciona, em termos de API:
 - Cada pedido é um GET em https://graph.facebook.com/{versão}/{objeto}/{aresta}
   ex.: /act_123/campaigns  ("me dê as campanhas da conta 123")
-- O token vai no parâmetro `access_token` (é o "crachá" do código).
+- O token vai no cabeçalho `Authorization: Bearer <token>` (é o "crachá" do código).
+  Nunca na URL: URLs aparecem em logs e históricos.
 - `fields` diz quais colunas queremos. A Meta só devolve o que for pedido.
 - As respostas vêm paginadas: {"data": [...], "paging": {"next": "<url>"}}.
   Seguimos `paging.next` até ele não existir mais.
@@ -78,12 +79,10 @@ class MetaApiSource:
         self.max_retries = max_retries
         self.insights_chunk_days = insights_chunk_days
         self.session = requests.Session()
+        self.session.headers["Authorization"] = f"Bearer {access_token}"
 
     # ------------------------------------------------------------------ HTTP
     def _request(self, url: str, params: dict | None = None) -> dict:
-        params = dict(params or {})
-        if "access_token=" not in url:
-            params["access_token"] = self.token
         for attempt in range(self.max_retries + 1):
             resp = self.session.get(url, params=params, timeout=60)
             try:
