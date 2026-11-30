@@ -1,0 +1,329 @@
+{
+  "name": "Briefing de lançamento (protótipo)",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Novo Lançamento",
+        "formDescription": "Dados para gerar o briefing",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Nome do Lançamento"
+            },
+            {
+              "fieldLabel": "Produto ou serviço",
+              "fieldType": "textarea"
+            },
+            {
+              "fieldLabel": "Público-Alvo",
+              "fieldType": "textarea"
+            },
+            {
+              "fieldLabel": "Oferta e promessa principal",
+              "fieldType": "textarea"
+            },
+            {
+              "fieldLabel": "Data de início e fim"
+            },
+            {
+              "fieldLabel": "Observações",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        0
+      ],
+      "id": "a0431049-9e54-4ff0-b6e2-1bb9d9ca075f",
+      "name": "Novo Lançamento",
+      "webhookId": "6ff3c166-5a37-4bff-ad3a-85d05ccaf692"
+    },
+    {
+      "parameters": {
+        "mode": "markdownToHtml",
+        "markdown": "={{ $json.content.find(c => c.type === \"text\").text }}",
+        "destinationKey": "briefing_html",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.markdown",
+      "typeVersion": 1,
+      "position": [
+        592,
+        0
+      ],
+      "id": "1e73f414-e32a-4847-8210-45fe8539a0d6",
+      "name": "Markdown"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.decisao?.trim() }}",
+                    "rightValue": "Aprovar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "c7eb7334-4e20-4a9c-a2f2-fe4232dab9eb"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Aprovado"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "30a05708-a478-4320-b4ac-be10b25701a5",
+                    "leftValue": "={{ $json.decisao?.trim() }}",
+                    "rightValue": "Ajustar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Ajustar"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "ignoreCase": true,
+          "renameFallbackOutput": "Sem resposta"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "0f554516-096a-44d6-b69f-b329ad62f914",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Ajuste registrado",
+        "completionMessage": "Recebemos seus comentários. O briefing será revisado.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        1280,
+        80
+      ],
+      "id": "7eed0ea1-0f26-4dfa-9a38-237495936a46",
+      "name": "Tela: ajuste registrado",
+      "webhookId": "a32435dd-2d2e-4775-be75-74b2993df189"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Briefing aprovado",
+        "completionMessage": "Obrigado! O briefing foi aprovado e segue para a produção dos criativos.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        1264,
+        -112
+      ],
+      "id": "9166f3fb-7149-4fee-a902-ffa7eef79603",
+      "name": "Tela: aprovado",
+      "webhookId": "16941a6b-847b-4c9d-9230-0111a7103719"
+    },
+    {
+      "parameters": {
+        "formFields": {
+          "values": [
+            {
+              "fieldType": "html",
+              "html": "{{ $json.briefing_html }}"
+            },
+            {
+              "fieldLabel": "decisao",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Aprovar"
+                  },
+                  {
+                    "option": "Ajustar"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Comentários",
+              "fieldType": "textarea",
+              "fieldName": "comentarios"
+            }
+          ]
+        },
+        "limitWaitTime": true,
+        "resumeAmount": 24,
+        "options": {
+          "formTitle": "Revisar briefing",
+          "buttonLabel": "Enviar decisão"
+        }
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        816,
+        0
+      ],
+      "id": "3dbba309-62f5-4c78-958c-3d6dfff41e37",
+      "name": "Revisar briefing",
+      "webhookId": "a5dcdbe7-4fb5-411d-89a7-14884da5248a"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "claude-sonnet-5-5",
+          "mode": "list",
+          "cachedResultName": "claude-sonnet-5-5"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Gere o briefing do lançamento abaixo.\n\nDADOS DO LANÇAMENTO\n- Nome: {{ $json[\"Nome do Lançamento\"] }}\n- Produto ou serviço: {{ $json[\"Produto ou serviço\"] }}\n- Público-alvo: {{ $json[\"Público-Alvo\"] }}\n- Oferta e promessa principal: {{ $json[\"Oferta e promessa principal\"] }}\n- Período: {{ $json[\"Data de início e fim\"] || \"não informado\" }}\n- Observações: {{ $json[\"Observações\"] || \"nenhuma\" }}\n\nESTRUTURA DO BRIEFING\n1. Objetivo do lançamento\n2. Público: perfil, dores, desejos e principais objeções\n3. Promessa central e grande ideia\n4. Mensagens-chave (3 a 5)\n5. Ângulos para criativos (4 a 6), cada um com uma sugestão de título e o formato indicado (imagem, vídeo curto, carrossel)\n6. Estrutura sugerida da landing page (seções em ordem)\n7. Formulário de lead: perguntas recomendadas, sem pedir dados desnecessários\n8. Perguntas em aberto para a equipe"
+            },
+            {
+              "content": "="
+            }
+          ]
+        },
+        "options": {
+          "system": "Você é um estrategista de marketing digital especializado em lançamentos com geração de leads pela Meta (Facebook e Instagram). Escreva em português do Brasil, de forma clara, direta e prática.  \n\nSua tarefa é transformar os dados de um lançamento num briefing que a equipe usará para produzir criativos, landing page e campanhas.  Regras: - Use apenas as informações fornecidas. Quando algo essencial estiver faltando, liste na seção \"Perguntas em aberto\" em vez de inventar. - Não invente números, resultados, depoimentos ou promessas que não estejam nos dados. - Seja específico: evite frases genéricas que serviriam para qualquer produto.  MÉTODO DA CASA: (a ser preenchido com o método de lançamento do cliente)",
+          "maxTokens": 4000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.anthropic",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "22ea97e3-6437-4d68-ac1d-3fb2649da56d",
+      "name": "Claude: gerar briefing",
+      "credentials": {
+        "anthropicApi": {
+          "id": "m5fwOP2Kl7DTXiJH",
+          "name": "Claude - traffic-brain-dev"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Novo Lançamento": {
+      "main": [
+        [
+          {
+            "node": "Claude: gerar briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Markdown": {
+      "main": [
+        [
+          {
+            "node": "Revisar briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Tela: aprovado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tela: ajuste registrado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Revisar briefing": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude: gerar briefing": {
+      "main": [
+        [
+          {
+            "node": "Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "88cbb008-0798-48f8-a25a-f0dada7b222d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "43f1e6472d651b968bb72c525beaa7f88c61bf49a8762babc3c4da243720d026"
+  },
+  "nodeGroups": [],
+  "id": "9ZdVUeBRKBawWXDm",
+  "tags": []
+}
