@@ -388,6 +388,32 @@
       ],
       "id": "6e866cc1-dfc1-4063-803b-848a83d88a6b",
       "name": "Limite de versoes"
+    },
+    {
+      "parameters": {
+        "sendTo": "avisos@exemplo.com.br",
+        "subject": "=Briefing parado há 24h: {{ $('Novo Lançamento').first().json[\"Nome do Lançamento\"] }}",
+        "emailType": "text",
+        "message": "=O briefing do lançamento \"{{ $('Novo Lançamento').first().json[\"Nome do Lançamento\"] }}\" (versão {{ $('Markdown').last().json.versao }}) ficou 24 horas sem decisão.  A revisão foi encerrada automaticamente e registrada como \"sem resposta\".  \n\n\nPara seguir com este lançamento, envie o formulário novamente ou fale com a equipe responsável.  Registro: decisão {{ $('Registrar decisão').last().json.decisao_id }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1536,
+        160
+      ],
+      "id": "d012a8e4-ec59-4f9e-a010-89512e03b4f8",
+      "name": "Avisar: briefing parado",
+      "webhookId": "f4b056ff-bda4-4ddd-9513-99ade120e86c",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "O2ugENJSQJVkEdlo",
+          "name": "Gmail account"
+        }
+      }
     }
   ],
   "pinData": {},
@@ -474,7 +500,13 @@
             "index": 0
           }
         ],
-        []
+        [
+          {
+            "node": "Avisar: briefing parado",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "Claude: reescrever briefing": {
@@ -523,7 +555,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "fd53e2b8-5aeb-49b4-8c85-cd0486662b3b",
+  "versionId": "8a61b926-72b0-4eab-8a85-81d230138439",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "43f1e6472d651b968bb72c525beaa7f88c61bf49a8762babc3c4da243720d026"

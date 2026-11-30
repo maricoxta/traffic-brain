@@ -23,7 +23,7 @@ Formulário "Novo Lançamento"
       ├─ ajustar      → Limite de versões (versão < 3?)              │
       │                   ├─ sim → Claude: reescrever → Salvar versão┘
       │                   └─ não → Tela: limite de ajustes
-      └─ sem_resposta → (a definir: avisar alguém)
+      └─ sem_resposta → Avisar: briefing parado (e-mail via Gmail)
 ```
 
 Ciclo de versões: as duas rotas de gravação ("Salvar briefing" e "Salvar versão") devolvem o mesmo
@@ -33,6 +33,8 @@ inicial, que roda uma vez, com `.first()`. O número da versão vem do banco.
 
 Credenciais necessárias:
 - `Claude - traffic-brain-dev`: chave da API do Claude, num workspace com limite de gasto.
+- Gmail (OAuth): envia o aviso de briefing parado. No repositório, o destinatário é um placeholder
+  (`avisos@exemplo.com.br`); o endereço real fica só no n8n. Em produção, enviar de uma conta da empresa.
 - `Supabase traffic-brain-dev (n8n_app)`: Postgres pelo **session pooler** (IPv4), usuário
   `n8n_app.<ref do projeto>`, SSL `Require` + **CA Certificate** do Supabase (Database → Settings →
   SSL Configuration). Nunca usar "Ignore SSL Issues".
@@ -54,5 +56,6 @@ Decisões e cuidados:
 - O usuário `n8n_app` só tem `select`/`insert`: o histórico não pode ser alterado nem apagado pelo n8n.
 - O "Método da Casa" no system prompt está vazio de propósito: é o conteúdo do cliente e
   entra na instalação dele, não neste núcleo.
-- Antes de publicar: ligar autenticação no formulário (a URL de produção é pública) e tratar a
-  saída "Sem resposta".
+- Revisão sem resposta em 24h: o "Registrar decisão" grava `sem_resposta` e o fluxo envia o aviso.
+  Para testar, reduzir temporariamente o Limit Wait Time para 1 minuto e voltar para 24 horas depois.
+- Antes de publicar: ligar autenticação no formulário (a URL de produção é pública).
