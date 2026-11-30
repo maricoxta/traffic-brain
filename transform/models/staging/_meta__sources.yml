@@ -3,7 +3,7 @@ version: 2
 sources:
   - name: meta
     description: Dados brutos da Meta Marketing API carregados pelo dlt, no formato original (números como texto).
-    schema: raw_meta
+    schema: "{{ var('raw_schema', 'raw_meta') }}"
     config:
       loaded_at_field: "to_timestamp(_dlt_load_id::numeric)"
       freshness:

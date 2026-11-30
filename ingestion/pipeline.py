@@ -22,7 +22,6 @@ from ingestion.sources.base import AdsSource
 log = logging.getLogger("ingestion")
 
 PIPELINE_NAME = "meta_ads"
-DATASET_NAME = "raw_meta"
 
 # Colunas declaradas explicitamente. A Meta OMITE campos vazios (ex.: lifetime_budget
 # quando não existe). Sem esta declaração, a coluna nem seria criada e o dbt quebraria.
@@ -161,9 +160,10 @@ def meta_ads(src: AdsSource, settings: Settings):
 
 def run(settings: Settings) -> None:
     pipeline = dlt.pipeline(
-        pipeline_name=PIPELINE_NAME,
+        # Um pipeline (e um estado incremental) por dataset de destino.
+        pipeline_name=f"{PIPELINE_NAME}__{settings.raw_dataset}",
         destination=dlt.destinations.postgres(credentials=settings.pg_connection_string),
-        dataset_name=DATASET_NAME,
+        dataset_name=settings.raw_dataset,
     )
     src = build_source(settings)
     info = pipeline.run(meta_ads(src, settings))

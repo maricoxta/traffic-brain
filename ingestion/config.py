@@ -45,6 +45,10 @@ class Settings:
     meta_ad_account_id: str | None = field(default_factory=lambda: _env("META_AD_ACCOUNT_ID"))
     meta_api_version: str = field(default_factory=lambda: _env("META_API_VERSION", "v26.0"))
 
+    # Schema de destino dos dados brutos. Separe fontes diferentes (ex.: raw_meta_sandbox)
+    # para nunca misturar dados sintéticos, de sandbox e de produção.
+    raw_dataset: str = field(default_factory=lambda: _env("RAW_DATASET", "raw_meta"))
+
     synthetic_seed: int = field(default_factory=lambda: int(_env("SYNTHETIC_SEED", "42")))
 
     # Postgres (local em dev, Supabase em produção)
