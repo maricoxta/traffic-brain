@@ -8,26 +8,32 @@
         "formFields": {
           "values": [
             {
-              "fieldLabel": "Nome do Lançamento"
+              "fieldLabel": "Nome do Lançamento",
+              "requiredField": true
             },
             {
               "fieldLabel": "Produto ou serviço",
-              "fieldType": "textarea"
+              "fieldType": "textarea",
+              "requiredField": true
             },
             {
               "fieldLabel": "Público-Alvo",
-              "fieldType": "textarea"
+              "fieldType": "textarea",
+              "requiredField": true
             },
             {
               "fieldLabel": "Oferta e promessa principal",
-              "fieldType": "textarea"
+              "fieldType": "textarea",
+              "requiredField": true
             },
             {
-              "fieldLabel": "Data de início e fim"
+              "fieldLabel": "Data de início e fim",
+              "requiredField": true
             },
             {
               "fieldLabel": "Observações",
-              "fieldType": "textarea"
+              "fieldType": "textarea",
+              "requiredField": true
             }
           ]
         },
@@ -172,8 +178,9 @@
               "html": "{{ $json.briefing_html }}"
             },
             {
-              "fieldLabel": "decisao",
+              "fieldLabel": "Decisão",
               "fieldType": "dropdown",
+              "fieldName": "decisao",
               "fieldOptions": {
                 "values": [
                   {
@@ -183,7 +190,8 @@
                     "option": "Ajustar"
                   }
                 ]
-              }
+              },
+              "requiredField": true
             },
             {
               "fieldLabel": "Comentários",
@@ -221,14 +229,11 @@
           "values": [
             {
               "content": "=Gere o briefing do lançamento abaixo.\n\nDADOS DO LANÇAMENTO\n- Nome: {{ $json[\"Nome do Lançamento\"] }}\n- Produto ou serviço: {{ $json[\"Produto ou serviço\"] }}\n- Público-alvo: {{ $json[\"Público-Alvo\"] }}\n- Oferta e promessa principal: {{ $json[\"Oferta e promessa principal\"] }}\n- Período: {{ $json[\"Data de início e fim\"] || \"não informado\" }}\n- Observações: {{ $json[\"Observações\"] || \"nenhuma\" }}\n\nESTRUTURA DO BRIEFING\n1. Objetivo do lançamento\n2. Público: perfil, dores, desejos e principais objeções\n3. Promessa central e grande ideia\n4. Mensagens-chave (3 a 5)\n5. Ângulos para criativos (4 a 6), cada um com uma sugestão de título e o formato indicado (imagem, vídeo curto, carrossel)\n6. Estrutura sugerida da landing page (seções em ordem)\n7. Formulário de lead: perguntas recomendadas, sem pedir dados desnecessários\n8. Perguntas em aberto para a equipe"
-            },
-            {
-              "content": "="
             }
           ]
         },
         "options": {
-          "system": "Você é um estrategista de marketing digital especializado em lançamentos com geração de leads pela Meta (Facebook e Instagram). Escreva em português do Brasil, de forma clara, direta e prática.  \n\nSua tarefa é transformar os dados de um lançamento num briefing que a equipe usará para produzir criativos, landing page e campanhas.  Regras: - Use apenas as informações fornecidas. Quando algo essencial estiver faltando, liste na seção \"Perguntas em aberto\" em vez de inventar. - Não invente números, resultados, depoimentos ou promessas que não estejam nos dados. - Seja específico: evite frases genéricas que serviriam para qualquer produto.  MÉTODO DA CASA: (a ser preenchido com o método de lançamento do cliente)",
+          "system": "Você é um estrategista de marketing digital especializado em lançamentos com geração de leads pela Meta (Facebook e Instagram). \n\nEscreva em português do Brasil, de forma clara, direta e prática.  \n\nSua tarefa é transformar os dados de um lançamento num briefing que a equipe usará para produzir criativos, landing page e campanhas.  \n\nRegras: \n- Use apenas as informações fornecidas. Quando algo essencial estiver faltando, liste na seção \"Perguntas em aberto\" em vez de inventar. \n- Não invente números, resultados, depoimentos ou promessas que não estejam nos dados. \n- Seja específico: evite frases genéricas que serviriam para qualquer produto.  \n\nMÉTODO DA CASA: (a ser preenchido com o método de lançamento do cliente)",
           "maxTokens": 4000
         }
       },
@@ -318,7 +323,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "88cbb008-0798-48f8-a25a-f0dada7b222d",
+  "versionId": "a62e2638-db15-42da-a2df-fc7d7b6b53aa",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "43f1e6472d651b968bb72c525beaa7f88c61bf49a8762babc3c4da243720d026"
