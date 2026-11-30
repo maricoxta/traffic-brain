@@ -27,13 +27,11 @@
               "requiredField": true
             },
             {
-              "fieldLabel": "Data de início e fim",
-              "requiredField": true
+              "fieldLabel": "Data de início e fim"
             },
             {
               "fieldLabel": "Observações",
-              "fieldType": "textarea",
-              "requiredField": true
+              "fieldType": "textarea"
             }
           ]
         },
@@ -42,8 +40,8 @@
       "type": "n8n-nodes-base.formTrigger",
       "typeVersion": 2.6,
       "position": [
-        0,
-        0
+        -272,
+        16
       ],
       "id": "a0431049-9e54-4ff0-b6e2-1bb9d9ca075f",
       "name": "Novo Lançamento",
@@ -52,7 +50,7 @@
     {
       "parameters": {
         "mode": "markdownToHtml",
-        "markdown": "={{ $json.content.find(c => c.type === \"text\").text }}",
+        "markdown": "={{ $('Claude: gerar briefing').item.json.content.find(c => c.type === \"text\").text }}",
         "destinationKey": "briefing_html",
         "options": {}
       },
@@ -80,7 +78,7 @@
                 "conditions": [
                   {
                     "leftValue": "={{ $json.decisao?.trim() }}",
-                    "rightValue": "Aprovar",
+                    "rightValue": "aprovado",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
@@ -105,7 +103,7 @@
                   {
                     "id": "30a05708-a478-4320-b4ac-be10b25701a5",
                     "leftValue": "={{ $json.decisao?.trim() }}",
-                    "rightValue": "Ajustar",
+                    "rightValue": "ajustar",
                     "operator": {
                       "type": "string",
                       "operation": "equals",
@@ -129,7 +127,7 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
       "position": [
-        1040,
+        1264,
         0
       ],
       "id": "0f554516-096a-44d6-b69f-b329ad62f914",
@@ -145,7 +143,7 @@
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.5,
       "position": [
-        1280,
+        1504,
         80
       ],
       "id": "7eed0ea1-0f26-4dfa-9a38-237495936a46",
@@ -162,7 +160,7 @@
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.5,
       "position": [
-        1264,
+        1488,
         -112
       ],
       "id": "9166f3fb-7149-4fee-a902-ffa7eef79603",
@@ -232,6 +230,7 @@
             }
           ]
         },
+        "simplify": false,
         "options": {
           "system": "Você é um estrategista de marketing digital especializado em lançamentos com geração de leads pela Meta (Facebook e Instagram). \n\nEscreva em português do Brasil, de forma clara, direta e prática.  \n\nSua tarefa é transformar os dados de um lançamento num briefing que a equipe usará para produzir criativos, landing page e campanhas.  \n\nRegras: \n- Use apenas as informações fornecidas. Quando algo essencial estiver faltando, liste na seção \"Perguntas em aberto\" em vez de inventar. \n- Não invente números, resultados, depoimentos ou promessas que não estejam nos dados. \n- Seja específico: evite frases genéricas que serviriam para qualquer produto.  \n\nMÉTODO DA CASA: (a ser preenchido com o método de lançamento do cliente)",
           "maxTokens": 4000
@@ -240,8 +239,8 @@
       "type": "@n8n/n8n-nodes-langchain.anthropic",
       "typeVersion": 1,
       "position": [
-        224,
-        0
+        -32,
+        16
       ],
       "id": "22ea97e3-6437-4d68-ac1d-3fb2649da56d",
       "name": "Claude: gerar briefing",
@@ -249,6 +248,52 @@
         "anthropicApi": {
           "id": "m5fwOP2Kl7DTXiJH",
           "name": "Claude - traffic-brain-dev"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "with l as (\n  insert into ops.lancamentos (nome, produto, publico_alvo, oferta, periodo, observacoes, n8n_execution_id)\n  values ($1, $2, $3, $4, $5, $6, $7)\n  returning id\n)\ninsert into ops.briefings (lancamento_id, versao, conteudo_md, modelo, prompt_versao, tokens_entrada, tokens_saida, n8n_execution_id)\nselect id, 1, $8, $9, 'briefing-v1', nullif($10, '')::int, nullif($11, '')::int, $7\nfrom l\nreturning id as briefing_id, lancamento_id;",
+        "options": {
+          "queryReplacement": "={{ [\n  $('Novo Lançamento').item.json[\"Nome do Lançamento\"],\n  $('Novo Lançamento').item.json[\"Produto ou serviço\"],\n  $('Novo Lançamento').item.json[\"Público-Alvo\"],\n  $('Novo Lançamento').item.json[\"Oferta e promessa principal\"],\n  $('Novo Lançamento').item.json[\"Data de início e fim\"],\n  $('Novo Lançamento').item.json[\"Observações\"],\n  $execution.id,\n  $json.content.find(c => c.type === \"text\").text,\n  $json.model ?? \"claude-sonnet-5-5\",\n  String($json.usage?.input_tokens ?? \"\"),\n  String($json.usage?.output_tokens ?? \"\")\n] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        336,
+        16
+      ],
+      "id": "41d30e6a-9629-4f12-a6b5-0e50df885a31",
+      "name": "Salvar briefing",
+      "credentials": {
+        "postgres": {
+          "id": "Ne46aNWkGXmCCkoG",
+          "name": "Supabase traffic-brain-dev (n8n_app)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "insert into ops.decisoes (briefing_id, decisao, comentarios)\nvalues (\n  $1::uuid,\n  case lower(trim(coalesce($2, '')))\n    when 'aprovar' then 'aprovado'\n    when 'ajustar' then 'ajustar'\n    else 'sem_resposta'\n  end,\n  nullif(trim(coalesce($3, '')), '')\n)\nreturning id as decisao_id, decisao, comentarios;",
+        "options": {
+          "queryReplacement": "={{ [   $('Salvar briefing').item.json.briefing_id,   $json.decisao ?? \"\",   $json.comentarios ?? \"\" ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "f2217db4-d979-4dee-8406-c8059febe477",
+      "name": "Registrar decisão",
+      "credentials": {
+        "postgres": {
+          "id": "Ne46aNWkGXmCCkoG",
+          "name": "Supabase traffic-brain-dev (n8n_app)"
         }
       }
     }
@@ -299,7 +344,7 @@
       "main": [
         [
           {
-            "node": "Switch",
+            "node": "Registrar decisão",
             "type": "main",
             "index": 0
           }
@@ -310,7 +355,29 @@
       "main": [
         [
           {
+            "node": "Salvar briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Salvar briefing": {
+      "main": [
+        [
+          {
             "node": "Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar decisão": {
+      "main": [
+        [
+          {
+            "node": "Switch",
             "type": "main",
             "index": 0
           }
@@ -323,7 +390,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "a62e2638-db15-42da-a2df-fc7d7b6b53aa",
+  "versionId": "8f305407-5d8e-4325-8a16-2c1b6246e8d3",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "43f1e6472d651b968bb72c525beaa7f88c61bf49a8762babc3c4da243720d026"
