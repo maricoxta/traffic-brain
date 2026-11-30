@@ -1,0 +1,24 @@
+# Histórico (SCD tipo 2) de status e orçamento. Permite responder
+# "quando esse orçamento mudou?" — essencial para auditar as ações do agente.
+snapshots:
+  - name: snap_meta__campaigns
+    relation: source('meta', 'campaigns')
+    config:
+      schema: snapshots
+      unique_key: id
+      strategy: check
+      check_cols: [name, status, effective_status, daily_budget, lifetime_budget]
+  - name: snap_meta__adsets
+    relation: source('meta', 'adsets')
+    config:
+      schema: snapshots
+      unique_key: id
+      strategy: check
+      check_cols: [name, status, effective_status, daily_budget, lifetime_budget]
+  - name: snap_meta__ads
+    relation: source('meta', 'ads')
+    config:
+      schema: snapshots
+      unique_key: id
+      strategy: check
+      check_cols: [name, status, effective_status]

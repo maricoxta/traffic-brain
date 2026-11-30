@@ -1,0 +1,34 @@
+# Carga diária no banco de produção (Supabase).
+# Só roda se a variável de repositório PRODUCTION_ENABLED for "true" e os secrets existirem.
+# O estado incremental do dlt fica salvo no próprio banco, então o runner pode ser descartável.
+name: daily-load
+
+on:
+  schedule:
+    - cron: "17 9 * * *"  # 06:17 em São Paulo, depois do fechamento do dia anterior
+  workflow_dispatch:
+
+jobs:
+  load:
+    if: vars.PRODUCTION_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    env:
+      DATA_SOURCE: ${{ vars.DATA_SOURCE }}
+      LOOKBACK_DAYS: "28"
+      META_API_VERSION: ${{ vars.META_API_VERSION }}
+      META_AD_ACCOUNT_ID: ${{ secrets.META_AD_ACCOUNT_ID }}
+      META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+      PG_HOST: ${{ secrets.PG_HOST }}
+      PG_PORT: ${{ secrets.PG_PORT }}
+      PG_USER: ${{ secrets.PG_USER }}
+      PG_PASSWORD: ${{ secrets.PG_PASSWORD }}
+      PG_DATABASE: ${{ secrets.PG_DATABASE }}
+      PG_SSLMODE: require
+      RUNTIME__DLTHUB_TELEMETRY: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: uv run python -m ingestion.pipeline
+      - run: uv run dbt source freshness --project-dir transform --profiles-dir transform
+      - run: uv run dbt build --project-dir transform --profiles-dir transform

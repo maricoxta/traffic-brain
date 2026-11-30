@@ -1,0 +1,42 @@
+version: 2
+
+models:
+  - name: stg_meta__campaigns
+    columns:
+      - name: campaign_id
+        data_tests: [unique, not_null]
+  - name: stg_meta__adsets
+    columns:
+      - name: adset_id
+        data_tests: [unique, not_null]
+      - name: lead_channel
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [formulario, landing_page]
+  - name: stg_meta__ads
+    columns:
+      - name: ad_id
+        data_tests: [unique, not_null]
+      - name: adset_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_meta__adsets')
+                field: adset_id
+  - name: stg_meta__insights
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            columns: [ad_id, date_day]
+    columns:
+      - name: spend_brl
+        data_tests: [not_null, non_negative]
+      - name: impressions
+        data_tests: [non_negative]
+  - name: stg_meta__leads
+    columns:
+      - name: lead_id
+        data_tests: [unique, not_null]
+      - name: ad_id
+        data_tests: [not_null]

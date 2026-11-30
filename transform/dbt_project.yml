@@ -1,0 +1,27 @@
+name: traffic_brain
+version: "0.1.0"
+profile: traffic_brain
+
+model-paths: ["models"]
+snapshot-paths: ["snapshots"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # Fuso da conta de anúncios. Métricas diárias da Meta seguem este fuso.
+  account_timezone: "America/Sao_Paulo"
+  # Anúncio com CTR dos últimos 7 dias abaixo desta fração do CTR inicial = fadiga.
+  fatigue_ctr_ratio_threshold: 0.7
+
+models:
+  traffic_brain:
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table

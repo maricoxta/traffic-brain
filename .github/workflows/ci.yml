@@ -1,0 +1,38 @@
+# Roda em todo push/PR: testes Python + carga sintética + dbt build num Postgres descartável.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: traffic
+          POSTGRES_PASSWORD: traffic
+          POSTGRES_DB: traffic_brain
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATA_SOURCE: synthetic
+      PG_HOST: localhost
+      PG_USER: traffic
+      PG_PASSWORD: traffic
+      PG_DATABASE: traffic_brain
+      RUNTIME__DLTHUB_TELEMETRY: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: uv run ruff check ingestion tests
+      - run: uv run pytest -q
+      - name: Carga sintética (simula duas execuções para exercitar o reprocessamento)
+        run: |
+          uv run python -m ingestion.pipeline --as-of 2026-11-20
+          uv run python -m ingestion.pipeline --as-of 2026-11-23
+      - run: uv run dbt build --project-dir transform --profiles-dir transform
