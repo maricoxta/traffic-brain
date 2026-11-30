@@ -10,4 +10,4 @@ with l as (
 insert into ops.briefings (lancamento_id, versao, conteudo_md, modelo, prompt_versao, tokens_entrada, tokens_saida, n8n_execution_id)
 select id, 1, $8, $9, 'briefing-v1', nullif($10, '')::int, nullif($11, '')::int, $7
 from l
-returning id as briefing_id, lancamento_id;
+returning id as briefing_id, lancamento_id, versao, conteudo_md;
