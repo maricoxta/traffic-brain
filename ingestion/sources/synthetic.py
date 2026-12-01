@@ -64,14 +64,19 @@ CAMPAIGN_BLUEPRINT = [
 
 # Faixas dos parâmetros ocultos por público: (ctr, cvr, cpm_brl, qualidade_do_lead)
 AUDIENCE_PARAMS = {
-    "frio": ((0.007, 0.014), (0.08, 0.15), (22, 35), (0.03, 0.10)),
-    "remarketing": ((0.012, 0.022), (0.12, 0.22), (45, 70), (0.08, 0.18)),
-    "interesses": ((0.008, 0.014), (0.08, 0.15), (25, 40), (0.04, 0.12)),
+    "frio": ((0.007, 0.014), (0.08, 0.15), (22, 35), (0.06, 0.18)),
+    "remarketing": ((0.012, 0.022), (0.12, 0.22), (45, 70), (0.15, 0.30)),
+    "interesses": ((0.008, 0.014), (0.08, 0.15), (25, 40), (0.08, 0.20)),
 }
 
 FIRST_NAMES = ["Ana", "Bruno", "Carla", "Diego", "Elisa", "Fábio", "Gabriela", "Hugo", "Isabela", "João"]
 LAST_NAMES = ["Silva", "Souza", "Oliveira", "Santos", "Lima", "Pereira", "Costa", "Almeida"]
 INTERESTS = ["Avaliação", "Tratamento", "Só informação"]
+
+# Produtos vendidos no perpétuo (formato inspirado no webhook de venda da Greenn).
+# (id, nome, preço em R$, fração das vendas)
+PRODUTOS = [("money-expert", "Money Expert", 2200.00, 0.85), ("alcateia", "Alcateia", 6000.00, 0.15)]
+JANELA_COMPRA_DIAS = 14  # um lead compra até 14 dias depois do cadastro
 
 
 def _rng(*parts: object) -> random.Random:
@@ -363,6 +368,91 @@ class SyntheticSource:
                 {"name": "phone_number", "values": [phone]},
                 {"name": "interesse", "values": [r.choice(INTERESTS)]},
             ],
+        }
+
+    # ------------------------------------------------------------------ vendas (Greenn)
+    def vendas(self, since: date) -> Iterator[dict]:
+        """Vendas no formato de um webhook de plataforma de pagamento (inspirado na Greenn).
+
+        Três origens, como na vida real:
+        - lead de formulário que comprou depois: só dá para ligar ao anúncio pelo e-mail/telefone;
+        - lead de landing page: a venda chega com UTM (utm_content = id do anúncio);
+        - venda orgânica (perfil, stories, lives): sem UTM e sem lead correspondente.
+        A chance de um lead comprar é a qualidade oculta do anúncio (o anúncio "isca" quase nunca vende).
+        """
+        last_day = self.as_of - timedelta(days=1)
+        lead_since = since - timedelta(days=JANELA_COMPRA_DIAS)
+        for adset in self._adsets:
+            for ad in self._ads_by_adset.get(adset.id, []):
+                d = max(lead_since, ad.launch)
+                while d <= min(last_day, ad.end - timedelta(days=1)):
+                    n = self._adset_day(adset.id, d).get(ad.id, {}).get("leads_final", 0)
+                    for i in range(n):
+                        venda = self._venda_de_lead(adset, ad, d, i)
+                        if venda and since <= venda["_data_local"] <= last_day:
+                            venda.pop("_data_local")
+                            yield venda
+                    d += timedelta(days=1)
+        d = since
+        while d <= last_day:
+            r = _rng(self.seed, "organico", d)
+            for j in range(r.randint(2, 6)):
+                yield self._venda(
+                    _meta_id("7", self.seed, "org", d, j), d, _rng(self.seed, "organico", d, j),
+                    email=None, phone=None, utm_content=None,
+                )
+            d += timedelta(days=1)
+
+    def _venda_de_lead(self, adset: AdsetSpec, ad: AdSpec, d: date, i: int) -> dict | None:
+        kind = "form" if adset.destination == "ON_AD" else "lp"
+        r = _rng(self.seed, "venda", kind, ad.id, d, i)
+        if r.random() >= ad.lead_quality:
+            return None
+        dia_venda = d + timedelta(days=r.randint(0, JANELA_COMPRA_DIAS))
+        if kind == "form":
+            lead = self._lead(adset, ad, d, i)
+            campos = {f["name"]: f["values"][0] for f in lead["field_data"]}
+            # a compra acontece depois do cadastro: no mesmo dia, só depois da hora do lead
+            hora_lead = datetime.strptime(lead["created_time"], "%Y-%m-%dT%H:%M:%S%z").astimezone(ACCOUNT_TZ)
+            venda = self._venda(
+                _meta_id("7", self.seed, kind, ad.id, d, i), dia_venda, r,
+                email=campos["email"], phone=campos["phone_number"], utm_content=None,
+                minimo=hora_lead if dia_venda == d else None,
+            )
+        else:
+            venda = self._venda(
+                _meta_id("7", self.seed, kind, ad.id, d, i), dia_venda, r,
+                email=None, phone=None, utm_content=ad.id,
+            )
+        venda["_data_local"] = dia_venda
+        return venda
+
+    def _venda(self, venda_id: str, dia: date, r: random.Random, email: str | None,
+               phone: str | None, utm_content: str | None, minimo: datetime | None = None) -> dict:
+        first, last = r.choice(FIRST_NAMES), r.choice(LAST_NAMES)
+        inicio = minimo or datetime.combine(dia, time(0), tzinfo=ACCOUNT_TZ)
+        fim = datetime.combine(dia, time(23, 59, 59), tzinfo=ACCOUNT_TZ)
+        quando = inicio + timedelta(seconds=r.randint(0, max(int((fim - inicio).total_seconds()), 0)))
+        u, acumulado = r.random(), 0.0
+        produto = PRODUTOS[0]
+        for p in PRODUTOS:
+            acumulado += p[3]
+            if u < acumulado:
+                produto = p
+                break
+        return {
+            "id": venda_id,
+            "status": "paid",
+            "created_at": quando.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "amount": f"{produto[2]:.2f}",
+            "product": {"id": produto[0], "name": produto[1]},
+            "client": {
+                "name": f"{first} {last}",
+                "email": email or f"{first}.{last}{r.randint(1000, 9999)}@cliente.com.br".lower(),
+                "cellphone": phone or f"+55119{r.randint(10000000, 99999999)}",
+            },
+            "utm_source": "facebook" if utm_content else None,
+            "utm_content": utm_content,
         }
 
     # ------------------------------------------------------------------ verdade oculta

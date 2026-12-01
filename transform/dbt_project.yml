@@ -13,6 +13,15 @@ vars:
   account_timezone: "America/Sao_Paulo"
   # Anúncio com CTR dos últimos 7 dias abaixo desta fração do CTR inicial = fadiga.
   fatigue_ctr_ratio_threshold: 0.7
+  # Regras do perpétuo: os limites que o dono do negócio pode ajustar.
+  regras:
+    pausar_gasto_sem_venda_multiplo: 2.0   # julgar só depois de gastar 2x o custo por venda médio
+    pausar_cpv_multiplo: 1.8               # pausar se vender a 1,8x o custo por venda médio ou mais
+    escalar_cpv_multiplo: 0.6              # escalar se vender a 60% do custo médio ou menos...
+    escalar_vendas_minimas: 2              # ...com pelo menos 2 vendas em 14 dias
+    escalar_aumento_pct: 20                # aumento máximo sugerido de verba
+    isca_leads_minimos: 30                 # "lead barato sem venda": volume mínimo de leads
+    isca_cpl_multiplo: 0.6                 # e custo por lead até 60% da média
 
 models:
   traffic_brain:

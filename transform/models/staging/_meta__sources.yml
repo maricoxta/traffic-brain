@@ -19,3 +19,10 @@ sources:
         description: Lista `actions` de cada linha de insights, normalizada pelo dlt em tabela filha.
       - name: leads
         description: Leads de formulário instantâneo. Email e telefone apenas como hash SHA-256.
+
+  - name: greenn
+    description: Vendas da plataforma de pagamento (Greenn). Hoje vêm da fonte sintética, no mesmo schema bruto.
+    schema: "{{ var('raw_schema', 'raw_meta') }}"
+    tables:
+      - name: vendas_greenn
+        description: Uma linha por venda. E-mail e telefone apenas como hash SHA-256.

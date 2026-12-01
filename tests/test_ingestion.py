@@ -1,6 +1,11 @@
 from datetime import date
 
-from ingestion.pipeline import anonymize_lead, insights_window, normalize_phone
+from ingestion.pipeline import (
+    anonymize_lead,
+    anonymize_venda,
+    insights_window,
+    normalize_phone,
+)
 from ingestion.sources.synthetic import SyntheticSource
 
 AS_OF = date(2026, 11, 20)
@@ -86,3 +91,53 @@ def test_anonymize_lead_removes_pii():
 def test_normalize_phone_adds_country_code():
     assert normalize_phone("(11) 98765-4321") == "5511987654321"
     assert normalize_phone("+55 11 98765-4321") == "5511987654321"
+
+
+# ---------------------------------------------------------------- vendas (Greenn)
+VENDAS_DESDE = date(2026, 10, 20)
+
+
+def _vendas(seed=42):
+    return list(SyntheticSource(seed, AS_OF).vendas(VENDAS_DESDE))
+
+
+def test_vendas_deterministicas():
+    assert _vendas() == _vendas()
+
+
+def test_vendas_no_formato_do_webhook():
+    for v in _vendas():
+        assert v["status"] == "paid"
+        assert v["created_at"].endswith("Z"), "horário em UTC, como no webhook"
+        assert isinstance(v["amount"], str)
+        assert "_data_local" not in v, "campo interno não pode vazar"
+
+
+def test_vendas_organicas_sem_utm():
+    vendas = _vendas()
+    sem_utm = [v for v in vendas if v["utm_content"] is None]
+    assert all(v["utm_source"] is None for v in sem_utm)
+    # orgânicas: sem UTM e com e-mail que não veio de nenhum lead de formulário
+    organicas = [v for v in sem_utm if v["client"]["email"].endswith("@cliente.com.br")]
+    assert organicas, "deve haver vendas orgânicas"
+    assert any(v["utm_content"] for v in vendas), "deve haver vendas com UTM (landing page)"
+
+
+def test_anuncio_isca_quase_nao_vende():
+    src = SyntheticSource(42, AS_OF)
+    qualidade = src.ground_truth_lead_quality()
+    isca = {ad.id for ads in src._ads_by_adset.values() for ad in ads if "Promo Relâmpago" in ad.name}
+    assert isca
+    assert all(qualidade[a] < min(q for k, q in qualidade.items() if k not in isca) for a in isca)
+
+
+def test_anonymize_venda_descarta_nome_e_hasheia_contato():
+    venda = {"id": "1", "client": {"name": "Ana Souza", "email": " Ana@X.com ", "cellphone": "(11) 98765-4321"}}
+    out = anonymize_venda(venda)
+    assert "client" not in out and "Ana" not in str(out)
+    lead = anonymize_lead(
+        {"id": "L", "field_data": [{"name": "email", "values": ["ana@x.com"]},
+                                   {"name": "phone_number", "values": ["+5511987654321"]}]}, ()
+    )
+    assert out["email_sha256"] == lead["email_sha256"], "mesmo hash do lead permite o cruzamento"
+    assert out["phone_sha256"] == lead["phone_sha256"]
