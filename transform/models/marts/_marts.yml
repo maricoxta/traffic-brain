@@ -51,3 +51,35 @@ models:
       - unique_combination_of_columns:
           arguments:
             columns: [ad_id, date_day]
+
+  - name: fct_vendas
+    description: Uma venda paga, com a origem (anúncio ou orgânico) e o anúncio atribuído.
+    columns:
+      - name: venda_id
+        data_tests: [unique, not_null]
+      - name: origem
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [anuncio, organico]
+      - name: metodo_atribuicao
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [utm, lead_formulario, organico]
+
+  - name: rpt_resumo_perpetuo
+    description: Foto do perpétuo nos últimos 14 dias e as metas (médias de 28 dias) usadas pelas regras.
+
+  - name: rpt_recomendacoes
+    description: Recomendações do dia, geradas por regras explícitas e configuráveis.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            columns: [ad_id, regra]
+    columns:
+      - name: regra
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [pausar, lead_barato_sem_venda, trocar_criativo, escalar]

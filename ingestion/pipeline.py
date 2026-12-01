@@ -36,6 +36,9 @@ INSIGHT_COLUMNS = {
     for c in ("spend", "impressions", "reach", "frequency", "clicks", "inline_link_clicks", "date_start")
 }
 LEAD_COLUMNS = {c: _text() for c in ("email_sha256", "phone_sha256", "created_time")}
+VENDA_COLUMNS = {
+    c: _text() for c in ("email_sha256", "phone_sha256", "created_at", "amount", "utm_source", "utm_content")
+}
 
 
 # ---------------------------------------------------------------------- janela
@@ -91,6 +94,20 @@ def anonymize_lead(lead: dict, allowlist: tuple[str, ...]) -> dict:
             out["phone_sha256"] = _sha256(normalize_phone(values[0]))
         elif name in allowlist:
             out[f"field_{name}"] = values[0]
+    return out
+
+
+def anonymize_venda(venda: dict) -> dict:
+    """Mesma regra dos leads: nome descartado, e-mail e telefone só como hash normalizado.
+
+    Usar a MESMA normalização dos leads é o que permite cruzar venda e lead pelo hash.
+    """
+    out = {k: v for k, v in venda.items() if k != "client"}
+    client = venda.get("client") or {}
+    if client.get("email"):
+        out["email_sha256"] = _sha256(normalize_email(client["email"]))
+    if client.get("cellphone"):
+        out["phone_sha256"] = _sha256(normalize_phone(client["cellphone"]))
     return out
 
 
@@ -155,7 +172,25 @@ def meta_ads(src: AdsSource, settings: Settings):
             yield anonymize_lead(lead, settings.lead_fields_allowlist)
         state["last_until"] = until.isoformat()
 
-    return campaigns, adsets, ads, insights, leads
+    resources = [campaigns, adsets, ads, insights, leads]
+
+    # Vendas da plataforma de pagamento (Greenn). Por enquanto só a fonte sintética as gera;
+    # o cliente da API/webhook da Greenn entra quando tivermos acesso.
+    if hasattr(src, "vendas"):
+        @dlt.resource(write_disposition="merge", primary_key="id", columns=VENDA_COLUMNS)
+        def vendas_greenn():
+            state = dlt.current.resource_state()
+            last = state.get("last_until")
+            since, until = insights_window(
+                settings.as_of, date.fromisoformat(last) if last else None, 15, settings.backfill_days,
+            )
+            for venda in src.vendas(since):
+                yield anonymize_venda(venda)
+            state["last_until"] = until.isoformat()
+
+        resources.append(vendas_greenn)
+
+    return resources
 
 
 def run(settings: Settings) -> None:
