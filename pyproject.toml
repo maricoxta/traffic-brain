@@ -1,0 +1,17 @@
+[project]
+name = "traffic-brain"
+version = "0.1.0"
+description = "Cérebro de tráfego pago: ingestão e modelagem de dados da Meta Ads para geração de leads"
+requires-python = ">=3.12"
+dependencies = [
+    "dbt-postgres>=1.11.0",
+    "dlt[postgres]>=1.32.0",
+    "python-dotenv>=1.2.4",
+    "requests>=2.34.2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]

@@ -1,0 +1,53 @@
+version: 2
+
+models:
+  - name: dim_ads
+    description: Um anúncio com seu conjunto e campanha. Estado atual.
+    columns:
+      - name: ad_id
+        data_tests: [unique, not_null]
+      - name: budget_level
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [campaign, adset]
+
+  - name: fct_ad_performance_daily
+    description: Desempenho diário por anúncio, só métricas aditivas.
+    columns:
+      - name: ad_day_key
+        data_tests: [unique, not_null]
+      - name: ad_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_ads')
+                field: ad_id
+      - name: spend_brl
+        data_tests: [non_negative]
+      - name: leads_total
+        data_tests: [non_negative]
+
+  - name: fct_leads
+    description: Um lead de formulário instantâneo, sem PII em texto puro.
+    columns:
+      - name: lead_id
+        data_tests: [unique, not_null]
+      - name: ad_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_ads')
+                field: ad_id
+
+  - name: rpt_campaign_kpis_daily
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            columns: [date_day, campaign_id]
+
+  - name: rpt_ad_fatigue
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            columns: [ad_id, date_day]

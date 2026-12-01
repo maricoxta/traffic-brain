@@ -1,0 +1,21 @@
+version: 2
+
+sources:
+  - name: meta
+    description: Dados brutos da Meta Marketing API carregados pelo dlt, no formato original (números como texto).
+    schema: "{{ var('raw_schema', 'raw_meta') }}"
+    config:
+      loaded_at_field: "to_timestamp(_dlt_load_id::numeric)"
+      freshness:
+        warn_after: {count: 26, period: hour}
+        error_after: {count: 50, period: hour}
+    tables:
+      - name: campaigns
+      - name: adsets
+      - name: ads
+      - name: insights
+        description: Uma linha por anúncio por dia (level=ad, time_increment=1).
+      - name: insights__actions
+        description: Lista `actions` de cada linha de insights, normalizada pelo dlt em tabela filha.
+      - name: leads
+        description: Leads de formulário instantâneo. Email e telefone apenas como hash SHA-256.
