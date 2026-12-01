@@ -2,7 +2,11 @@
 -- Lida pelo nó Postgres do fluxo "Recomendações do dia". Mesma lógica de scripts/recomendacoes_do_dia.py.
 -- Só leitura: o usuário n8n_app tem apenas SELECT nos marts (migração 005).
 with resumo as (
-    select * from marts.rpt_resumo_perpetuo
+    select
+        *,
+        -- dados completos vão até ONTEM; se a referência for mais antiga, a carga das 6h falhou
+        data_referencia < (now() at time zone 'America/Sao_Paulo')::date - 1 as desatualizado
+    from marts.rpt_resumo_perpetuo
 ),
 rec as (
     select
@@ -55,13 +59,15 @@ corpo as (
 select
     to_char(resumo.data_referencia, 'DD/MM') as data_ref,
     corpo.total_rec,
-    format(
+    resumo.desatualizado,
+    case when resumo.desatualizado then '⚠️ Dados desatualizados · ' else '' end
+    || format(
         'Perpétuo · %s recomendação(ões) para %s',
         corpo.total_rec, to_char(resumo.data_referencia, 'DD/MM')
     ) as assunto,
     format(
         '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#222;max-width:640px">'
-        '<h2 style="margin:0 0 12px">Perpétuo · recomendações de %s</h2>'
+        '<h2 style="margin:0 0 12px">Perpétuo · recomendações de %s</h2>%s'
         '<p style="margin:0"><b>Últimos 14 dias</b></p><ul style="margin:4px 0 12px">'
         '<li>Investimento: R$ %s</li>'
         '<li>Vendas de anúncios: %s (custo por venda R$ %s; média de 28 dias R$ %s)</li>'
@@ -70,6 +76,11 @@ select
         '<p style="margin-top:20px;color:#666">Nada foi alterado nas campanhas: são apenas recomendações. '
         'Responda este e-mail com o número do anúncio e <b>sim</b> ou <b>não</b> (e o motivo, se quiser).</p></div>',
         to_char(resumo.data_referencia, 'DD/MM'),
+        case when resumo.desatualizado then
+            '<p style="background:#fff3cd;padding:8px 12px;border-radius:4px">⚠️ <b>Atenção:</b> '
+            'a carga de dados de hoje não rodou. Estes números são do último dia carregado; '
+            'não aplique as recomendações antes de conferir.</p>'
+        else '' end,
         replace(to_char(round(resumo.gasto_14d), 'FM999,999,990'), ',', '.'),
         resumo.vendas_anuncio_14d,
         replace(to_char(round(resumo.custo_por_venda_14d), 'FM999,999,990'), ',', '.'),

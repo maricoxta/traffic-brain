@@ -14,8 +14,22 @@ Todo dia às 8h (America/Sao_Paulo) → Montar recomendações (Postgres, só le
 ## Pré-requisitos
 
 1. Migração 005 aplicada no Supabase (SQL Editor), depois da 002.
-2. Os marts precisam existir no Supabase: pipeline de ingestão + `dbt build` rodando contra ele
-   todo dia **antes das 8h**.
+2. Os marts precisam existir no Supabase. Quem cuida disso é o job
+   [`daily_load.yml`](../.github/workflows/daily_load.yml) do GitHub Actions, às 06:17 (ingestão + `dbt build`).
+   Configuração em *Settings → Secrets and variables → Actions*:
+
+   | Tipo | Nome | Valor |
+   |---|---|---|
+   | Secret | `PG_HOST` | host do *session pooler* do Supabase |
+   | Secret | `PG_PORT` | `5432` |
+   | Secret | `PG_USER` | `postgres.<ref do projeto>` |
+   | Secret | `PG_PASSWORD` | senha do banco (a do usuário `postgres`, não a do `n8n_app`) |
+   | Secret | `PG_DATABASE` | `postgres` |
+   | Variable | `DATA_SOURCE` | `synthetic` (por enquanto) |
+   | Variable | `RAW_DATASET` | `raw_synthetic` (nunca misturar com dado real) |
+   | Variable | `PRODUCTION_ENABLED` | `true` (liga o agendamento) |
+
+   Se a carga falhar, o e-mail das 8h sai com o assunto **"⚠️ Dados desatualizados"**.
 
 ## Importar
 
