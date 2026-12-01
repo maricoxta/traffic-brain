@@ -1,19 +1,31 @@
-# Carga diária no banco de produção (Supabase).
-# Só roda se a variável de repositório PRODUCTION_ENABLED for "true" e os secrets existirem.
+# Carga diária no banco de produção (Supabase): ingestão + dbt build.
+# Roda às 06:17 de São Paulo, antes do e-mail das 8h do n8n (que só LÊ os marts).
+#
+# Só roda se a variável de repositório PRODUCTION_ENABLED for "true".
 # O estado incremental do dlt fica salvo no próprio banco, então o runner pode ser descartável.
+# Se falhar, o GitHub avisa por e-mail quem ativou o agendamento, e o e-mail das 8h
+# sai marcado como "dados desatualizados".
 name: daily-load
 
 on:
   schedule:
-    - cron: "17 9 * * *"  # 06:17 em São Paulo, depois do fechamento do dia anterior
+    - cron: "17 9 * * *"  # 09:17 UTC = 06:17 em São Paulo (sem horário de verão)
   workflow_dispatch:
+
+# Nunca duas cargas ao mesmo tempo no mesmo banco (ex.: agendada + manual).
+concurrency:
+  group: daily-load
+  cancel-in-progress: false
 
 jobs:
   load:
     if: vars.PRODUCTION_ENABLED == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
-      DATA_SOURCE: ${{ vars.DATA_SOURCE }}
+      DATA_SOURCE: ${{ vars.DATA_SOURCE || 'synthetic' }}
+      # Schema dos dados brutos. Dados sintéticos e reais NUNCA no mesmo schema.
+      RAW_DATASET: ${{ vars.RAW_DATASET || 'raw_meta' }}
       LOOKBACK_DAYS: "28"
       META_API_VERSION: ${{ vars.META_API_VERSION }}
       META_AD_ACCOUNT_ID: ${{ secrets.META_AD_ACCOUNT_ID }}
@@ -26,9 +38,30 @@ jobs:
       PG_SSLMODE: require
       RUNTIME__DLTHUB_TELEMETRY: "false"
     steps:
+      - name: Conferir configuração
+        run: |
+          faltando=""
+          for v in PG_HOST PG_PORT PG_USER PG_PASSWORD PG_DATABASE; do
+            [ -z "${!v}" ] && faltando="$faltando $v"
+          done
+          if [ "$DATA_SOURCE" = "meta_api" ]; then
+            for v in META_ACCESS_TOKEN META_AD_ACCOUNT_ID; do
+              [ -z "${!v}" ] && faltando="$faltando $v"
+            done
+          fi
+          if [ -n "$faltando" ]; then
+            echo "::error::Secrets faltando:$faltando"
+            exit 1
+          fi
+          echo "Fonte: $DATA_SOURCE · schema bruto: $RAW_DATASET"
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen
-      - run: uv run python -m ingestion.pipeline
-      - run: uv run dbt source freshness --project-dir transform --profiles-dir transform
-      - run: uv run dbt build --project-dir transform --profiles-dir transform
+      - name: Ingestão
+        run: uv run python -m ingestion.pipeline
+      - name: Frescor das fontes
+        run: |
+          uv run dbt source freshness --project-dir transform --profiles-dir transform --vars "{raw_schema: $RAW_DATASET}"
+      - name: dbt build (modelos + testes)
+        run: |
+          uv run dbt build --project-dir transform --profiles-dir transform --vars "{raw_schema: $RAW_DATASET}"
