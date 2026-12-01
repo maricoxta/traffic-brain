@@ -35,4 +35,5 @@ jobs:
         run: |
           uv run python -m ingestion.pipeline --as-of 2026-11-20
           uv run python -m ingestion.pipeline --as-of 2026-11-23
+      - run: uv run dbt source freshness --project-dir transform --profiles-dir transform
       - run: uv run dbt build --project-dir transform --profiles-dir transform
