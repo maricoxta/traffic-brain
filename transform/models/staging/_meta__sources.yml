@@ -17,6 +17,10 @@ sources:
         description: Uma linha por anúncio por dia (level=ad, time_increment=1).
       - name: insights__actions
         description: Lista `actions` de cada linha de insights, normalizada pelo dlt em tabela filha.
+        # Tabela filha do dlt não tem _dlt_load_id (só _dlt_root_id). Ela é gravada na mesma
+        # carga de `insights`, então o frescor da mãe já cobre a filha.
+        config:
+          freshness: null
       - name: leads
         description: Leads de formulário instantâneo. Email e telefone apenas como hash SHA-256.
 
